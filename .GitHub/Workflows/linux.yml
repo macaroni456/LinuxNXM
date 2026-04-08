@@ -1,0 +1,66 @@
+name: Ubuntu NoMachine Remote Desktop (Tailscale)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  remote-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Update system
+        run: sudo apt-get update -y
+
+      - name: Install desktop environment
+        run: |
+          sudo apt-get install -y xfce4 xfce4-goodies dbus-x11
+          sudo systemctl set-default graphical.target
+
+      - name: Set runner password
+        run: |
+          echo "runner:YourPassword123!" | sudo chpasswd
+          sudo usermod -aG sudo runner
+
+      - name: Install NoMachine
+        run: |
+          wget -q https://download.nomachine.com/download/8.13/Linux/nomachine_8.13.1_1_amd64.deb
+          sudo dpkg -i nomachine_8.13.1_1_amd64.deb
+
+      - name: Start NoMachine service
+        run: |
+          sudo /etc/NX/nxserver --restart
+          sleep 3
+
+      - name: Install Tailscale
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+
+      - name: Start Tailscale
+        env:
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+        run: |
+          sudo tailscale up \
+            --authkey=$TAILSCALE_AUTHKEY \
+            --hostname=github-runner \
+            --accept-routes
+
+      - name: Get Tailscale IP
+        run: |
+          TAILSCALE_IP=$(tailscale ip -4)
+          echo "=========================================="
+          echo "   NOMACHINE CONNECTION DETAILS"
+          echo "=========================================="
+          echo "   HOST     : $TAILSCALE_IP"
+          echo "   PORT     : 4000"
+          echo "   USERNAME : runner"
+          echo "   PASSWORD : YourPassword123!"
+          echo "   PROTOCOL : NX"
+          echo "=========================================="
+          echo "   Connect via NoMachine Client"
+          echo "=========================================="
+
+      - name: Keep session alive
+        run: |
+          echo "Session will stay alive for 60 minutes"
+          sleep 3600
