@@ -22,15 +22,27 @@ jobs:
           echo "runner:YourPassword123!" | sudo chpasswd
           sudo usermod -aG sudo runner
 
-      - name: Install NoMachine
+      - name: Install NoMachine 9.4
         run: |
-          wget -q https://download.nomachine.com/download/8.13/Linux/nomachine_8.13.1_1_amd64.deb
-          sudo dpkg -i nomachine_8.13.1_1_amd64.deb
+          wget -q --show-progress \
+            "https://web9001.nomachine.com/download/9.4/Linux/nomachine_9.4.14_1_amd64.deb" \
+            -O nomachine.deb
+
+          echo "File size: $(ls -lh nomachine.deb)"
+          echo "File type: $(file nomachine.deb)"
+
+          sudo dpkg -i nomachine.deb
+          sudo apt-get install -f -y
+
+      - name: Verify NoMachine installed
+        run: |
+          /etc/NX/nxserver --version
 
       - name: Start NoMachine service
         run: |
           sudo /etc/NX/nxserver --restart
-          sleep 3
+          sleep 5
+          sudo /etc/NX/nxserver --status
 
       - name: Install Tailscale
         run: |
@@ -45,7 +57,7 @@ jobs:
             --hostname=github-runner \
             --accept-routes
 
-      - name: Get Tailscale IP
+      - name: Get Tailscale IP & Print Connection Info
         run: |
           TAILSCALE_IP=$(tailscale ip -4)
           echo "=========================================="
@@ -57,10 +69,9 @@ jobs:
           echo "   PASSWORD : YourPassword123!"
           echo "   PROTOCOL : NX"
           echo "=========================================="
-          echo "   Connect via NoMachine Client"
+          echo "   Connect using NoMachine Client v9.x"
+          echo "   Download: https://www.nomachine.com/download"
           echo "=========================================="
 
       - name: Keep session alive
-        run: |
-          echo "Session will stay alive for 60 minutes"
-          sleep 3600
+        run: sleep 3600
